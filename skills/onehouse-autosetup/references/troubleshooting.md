@@ -56,6 +56,7 @@ dp-connect re-reports within about 2 minutes; then run `oh dataplane create` aga
 | `GENERIC_K8S_DP_CONFIG_CREATION` | preflight | the table above |
 | `SET_DEFAULT_COMPUTE_CLUSTER` | sizes the default clusters from node types | "mixes node sizes": one `oh-instance-type` spans two shapes. `K get nodes -L oh-instance-type`; give each shape its own value |
 | `docker-cache` | storage access setup | "s3 entry with no port": storage registered after the install; run `oh dataplane install` again |
+| `oh dataplane validate-storage` not `passed` (private endpoint, Step 6) | Onehouse checks the bucket from the cluster | the bucket doesn't exist or isn't named `<customer_bucket_name>`; a wrong key or region: `oh dataplane storage rotate --skip-local-checks [--region <region>]`, which re-validates |
 | `VALIDATE_GENERIC_K8S_STORAGE` / `GENERIC_K8S_STORAGE_VALIDATION_FAILED` | Onehouse validates the bucket | the key was rotated or deleted, or lost access to the bucket: `oh dataplane storage rotate`. `AuthorizationHeaderMalformed` is a wrong signing region: rerun `storage connect` |
 | `compute-clusters` | compute scheduling | `K get pods -A` for `Pending` pods; needs a node with `oh-essential-pods-vpc-cni=true` |
 | `monitoring-stack-prep` / `monitoring-stack` | monitoring | PVC `Pending`: the default StorageClass can't provision. Pods `Pending` on memory: add essential capacity (`check_cluster.py` says how much) |

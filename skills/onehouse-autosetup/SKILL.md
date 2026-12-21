@@ -174,6 +174,10 @@ It prints JSON. Here, look at `checks`: `cluster_admin` and `default_storage_cla
 - **No default StorageClass, or more than one:** list the classes (`K get storageclass`). **Ask:**
   "Which StorageClass should be the default?" Offer each class, plus **I'll fix it myself**. Then
   [confirm] the `K patch storageclass` commands for the one picked.
+- **No StorageClass at all:** some managed clusters ship the CSI driver but no class
+  (`K get csidrivers` lists the drivers). Don't invent a provisioner. If the provider has a note in
+  [references/providers/](references/providers/), offer its manifest [confirm]; otherwise ask the
+  user to create one with their provider's documented provisioner, then check again.
 
 Requirements and the reasons for them: [references/requirements.md](references/requirements.md).
 
@@ -188,7 +192,13 @@ note.
   suffix. **Ask:**
   - **Keep it (recommended).** Mark `skipped`.
   - **Rotate the access key.** Run `oh dataplane storage rotate`.
-- Otherwise **Ask:** "How will you enter the storage key?"
+- Otherwise, first **Ask:** "Can this machine reach the storage endpoint?"
+  - **Yes, it's reachable from here (recommended).** The usual path below.
+  - **No, only from inside the cluster's network.** A private endpoint, such as Crusoe Object
+    Storage. See [Private endpoint](#private-endpoint) below.
+  - **I'm not sure.** Take the usual path. If `storage connect` fails `tls` with a timeout although
+    `endpoint` resolved, it is probably private: ask again.
+- Then **Ask:** "How will you enter the storage key?"
   - **Browser form on this machine (recommended).**
   - **This machine has no browser (SSH).** Add `--no-browser --port <n>`.
   - **From an AWS CLI profile.** Then ask for the profile name and the endpoint, and add
@@ -220,6 +230,26 @@ note.
 - Show the returned `checks` as a checklist, plus `bucket_action` and every `warnings` entry (a
   key that sees other buckets comes with a scoped-policy suggestion: pass it on). A failed check
   names the fix; the user corrects it in the form and resubmits.
+
+### Private endpoint
+
+`storage connect` normally checks the store from this machine, which can't work here. With
+`--skip-local-checks` it checks only the endpoint's form, then registers the key; Onehouse checks
+the store from the cluster in Step 6.
+
+1. The flag needs a newer `oh`: check `oh dataplane storage connect --help` lists
+   `--skip-local-checks`. If not, upgrade as in Step 1.
+2. Nothing can create the bucket from here. Tell the user to create `<customer_bucket_name>` in
+   their provider's console or CLI, in the cluster's location, and wait for them to say it exists.
+3. Ask for the key entry as above (the form's bucket choice is ignored), then [confirm]:
+   ```bash
+   oh -o json dataplane storage connect --org <project id> --skip-local-checks [--no-browser --port <n> | --from-aws-profile <name> --endpoint <url>]
+   ```
+   If the store signs with a region other than `us-east-1`, add `--region <region>`: it isn't
+   detected without the local checks.
+4. Expect `endpoint` and `register` in `checks`, and `bucket_action` `not_checked`. Record
+   `tls`, `credentials`, `bucket` and `permissions` as `skipped` with the note "checked from the
+   cluster in Step 6", then mark the step `done`. Remember that Step 6 owes the check.
 
 ## Step 4: nodes
 
@@ -311,6 +341,14 @@ ticks each one is in [progress-file.md](references/progress-file.md#dp-connect-c
    [references/troubleshooting.md](references/troubleshooting.md#dp-connect-dp_connect_status).
 4. `oh -o json dataplane node-types --org <project id>`: one node type per `oh-instance-type` value, with
    the roles from Step 4. A missing type or role means a label didn't land.
+5. **Private endpoint only** (Step 3 used `--skip-local-checks`): once `dp_connect_status` is
+   `DP_CONNECT_STATUS_SUCCESSFUL`, run `oh -o json dataplane validate-storage --org <project id>`.
+   Onehouse checks the bucket from the cluster, through dp-connect.
+   - `passed` true: update the `storage` step's `tls`, `credentials`, `bucket` and `permissions`
+     to `done` with the note "validated from the cluster".
+   - Otherwise (`passed` is left out when false): mark the `storage` step `blocked` with `failure`,
+     and fix it per [troubleshooting](references/troubleshooting.md) before Step 7. A wrong key or
+     region: `oh dataplane storage rotate --skip-local-checks`, which validates on its own.
 
 ## Step 7: create the data plane
 
@@ -359,6 +397,7 @@ Read on demand:
 - [references/node-labelling.md](references/node-labelling.md): role labels, `oh-instance-type`, conflicts
 - [references/lock-provider.md](references/lock-provider.md): lock provider detection, ZooKeeper probe and install
 - [references/troubleshooting.md](references/troubleshooting.md): `GENERIC_K8S_*` codes and failed tasks
+- [references/providers/](references/providers/): provider notes (Crusoe)
 - [references/teardown.md](references/teardown.md): `oh dataplane drop`, uninstall, cleanup
 
 Scripts (JSON output): `check_cluster.py` and `find_zookeeper.py` are read-only;

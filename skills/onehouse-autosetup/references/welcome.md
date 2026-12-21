@@ -40,6 +40,8 @@ want one, a small ZooKeeper as the lock provider, and each only if it doesn't al
      certificates won't work.
    - An **access key and secret** with read, write, list and delete on the bucket. You'll type the
      secret into a form in your browser on this machine. **Never paste it into this chat.**
+   - **Reachable from this machine, or only from the cluster.** A private endpoint (for example
+     Crusoe Object Storage) works too; then you create the bucket yourself.
    - **The bucket.** It must be named `onehouse-customer-bucket-<first 8 characters of your link
      ID>`; I'll tell you the exact name. I can create it, or you can create it first.
    - **Region: not needed.** Self-Managed Kubernetes projects don't use a region. If you leave it blank,
