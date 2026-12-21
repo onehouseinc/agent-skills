@@ -111,7 +111,7 @@ Progress: `--step cli`; checks `version`, `tools`, `login`, `project`.
      - **Upgrade now (recommended).** [confirm] Install this exact file; pip refuses it if its
        SHA-256 differs. Never drop the `#sha256=` part or switch to the bare package name:
        ```bash
-       pip install --no-cache-dir 'onehouse-cli[dataplane] @ https://files.pythonhosted.org/packages/7a/cd/f04d8a1ee5197813fc6f39988d395b785c62affd43a997fd84579b3f3b97/onehouse_cli-0.7.0-py3-none-any.whl#sha256=2067a6f9b6d671877ff35a20631e027aeab604a2dcad3ef11af0ae3e05814746'
+       pip install --no-cache-dir 'onehouse-cli[dataplane] @ https://files.pythonhosted.org/packages/5c/ac/79120f18b0b6f08732626299eac34d5e3bebd9eaab7470a0385bbb80381c/onehouse_cli-0.7.1-py3-none-any.whl#sha256=6a5386ebbf235e7b57902e2d3cda774ffb5a3c61b016a0875d5467d6f5075822'
        ```
        The hash covers only this wheel. Its dependencies (`click`, `requests`, `keyring`,
        `onehouse-python-sdk`, `boto3`, `pyyaml`, …) are version ranges pip resolves at install
@@ -171,9 +171,15 @@ It prints JSON. Here, look at `checks`: `cluster_admin` and `default_storage_cla
   - **I've fixed my access, check again.**
   - **Use a different context.** Go back to item 1.
   - **Stop for now.**
-- **No default StorageClass, or more than one:** list the classes (`K get storageclass`). **Ask:**
+`default_storage_class` fails the same way with no classes as with no default, so list the classes
+(`K get storageclass`) and pick the case:
+- **Classes exist, but none or several are default:** **Ask:**
   "Which StorageClass should be the default?" Offer each class, plus **I'll fix it myself**. Then
   [confirm] the `K patch storageclass` commands for the one picked.
+- **No StorageClass at all:** some managed clusters ship the CSI driver but no class
+  (`K get csidrivers` lists the drivers). Don't invent a provisioner. If the provider has a note in
+  [references/providers/](references/providers/), offer its manifest [confirm]; otherwise ask the
+  user to create one with their provider's documented provisioner, then check again.
 
 Requirements and the reasons for them: [references/requirements.md](references/requirements.md).
 
@@ -188,7 +194,14 @@ note.
   suffix. **Ask:**
   - **Keep it (recommended).** Mark `skipped`.
   - **Rotate the access key.** Run `oh dataplane storage rotate`.
-- Otherwise **Ask:** "How will you enter the storage key?"
+- Otherwise, first **Ask:** "Can this machine reach the storage endpoint?"
+  - **Yes, it's reachable from here (recommended).** The usual path below.
+  - **No, only from inside the cluster's network.** A private endpoint, such as Crusoe Object
+    Storage. See [Private endpoint](#private-endpoint) below.
+  - **I'm not sure.** Take the usual path. It is probably private, so ask again, if `storage
+    connect` fails `endpoint` because a name the user is sure of doesn't resolve from here, or fails
+    `tls` with a timeout although `endpoint` resolved.
+- Then **Ask:** "How will you enter the storage key?"
   - **Browser form on this machine (recommended).**
   - **This machine has no browser (SSH).** Add `--no-browser --port <n>`.
   - **From an AWS CLI profile.** Then ask for the profile name and the endpoint, and add
@@ -220,6 +233,28 @@ note.
 - Show the returned `checks` as a checklist, plus `bucket_action` and every `warnings` entry (a
   key that sees other buckets comes with a scoped-policy suggestion: pass it on). A failed check
   names the fix; the user corrects it in the form and resubmits.
+
+### Private endpoint
+
+`storage connect` normally checks the store from this machine, which can't work here. With
+`--skip-local-checks` it checks only the endpoint's form, then registers the key. Onehouse checks
+the store from the cluster in Step 7, in the `VALIDATE_GENERIC_K8S_STORAGE` task: it reaches the
+store through a tunnel that `oh dataplane create` sets up, so nothing can check it before then.
+
+1. The flag needs `oh` 0.7.1 or later: check `oh dataplane storage connect --help` lists
+   `--skip-local-checks`. If not, upgrade as in Step 1 (it installs 0.7.1).
+2. Nothing can create the bucket from here. Tell the user to create `<customer_bucket_name>` in
+   their provider's console or CLI, in the cluster's location, and wait for them to say it exists.
+3. Ask for the key entry as above (the form's bucket choice is ignored), then [confirm]:
+   ```bash
+   oh -o json dataplane storage connect --org <project id> --skip-local-checks [--no-browser --port <n> | --from-aws-profile <name> --endpoint <url>]
+   ```
+   If the store signs with a region other than `us-east-1`, add `--region <region>`: it isn't
+   detected without the local checks.
+4. Expect `endpoint` and `register` in `checks`, and `bucket_action` `not_checked`. Record
+   `tls`, `credentials`, `bucket` and `permissions` as `deferred` with the note "checked from the
+   cluster in Step 7", one `--item` at a time, **then** mark the step `done` (marking it first
+   would tick them). Step 7 owes the check.
 
 ## Step 4: nodes
 
@@ -319,7 +354,7 @@ Progress: `--step create`, then `--set workflow_id=<workflow_id>`; checks `start
 "<task> (task N of M)", so the file shows how far it is.
 
 - `workflow.status` in progress: don't start another; poll.
-- Completed: skip.
+- Completed: skip, but still tick any `deferred` storage checks (below) first.
 - Otherwise **Ask:** "Everything is in place. Start creating the data plane? It takes about an
   hour."
   - **Start now (recommended).** Run `oh -o json dataplane create --org <project id>`.
@@ -328,6 +363,11 @@ Progress: `--step create`, then `--set workflow_id=<workflow_id>`; checks `start
   Then poll `oh -o json dataplane status --org <project id>` every minute.
 - `status` prints flat `status`, `failed_task`, `error_message`, `dp_connect_status`
   (`describe` nests the same fields under `workflow`).
+- **Private endpoint** (Step 3 deferred the storage checks): once the workflow is past
+  `VALIDATE_GENERIC_K8S_STORAGE`, or completed, update the `storage` step's `tls`, `credentials`,
+  `bucket` and `permissions` to `done` with the note "validated from the cluster". If it fails
+  there, mark them `blocked` with the error code and use the private-endpoint fix in
+  [troubleshooting](references/troubleshooting.md).
 - Failed: read `failed_task` and `error_message`, and map them with
   [references/troubleshooting.md](references/troubleshooting.md). Explain the cause in one line.
   **Ask:**
@@ -346,7 +386,8 @@ Tick `cleanup` once no values directory from an older run is left (Step 0 delete
 - node types, chart version and the workflow outcome;
 - for each step, whether it was **reused** or **created/changed**.
 
-Mention anything the user still has to do, such as node-pool labels or a scoped key policy. End
+Mention anything the user still has to do, such as node-pool labels, a scoped key policy, or a
+provider note's settings for Spark jobs (Crusoe: [providers/crusoe.md](references/providers/crusoe.md#spark-jobs)). End
 with the progress file's path, as the record of the run.
 
 ## References
@@ -359,6 +400,7 @@ Read on demand:
 - [references/node-labelling.md](references/node-labelling.md): role labels, `oh-instance-type`, conflicts
 - [references/lock-provider.md](references/lock-provider.md): lock provider detection, ZooKeeper probe and install
 - [references/troubleshooting.md](references/troubleshooting.md): `GENERIC_K8S_*` codes and failed tasks
+- [references/providers/](references/providers/): provider notes (Crusoe)
 - [references/teardown.md](references/teardown.md): `oh dataplane drop`, uninstall, cleanup
 
 Scripts (JSON output): `check_cluster.py` and `find_zookeeper.py` are read-only;
