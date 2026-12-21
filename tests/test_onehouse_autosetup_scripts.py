@@ -451,8 +451,8 @@ class TestProgressFile:
 
 REPO_ROOT = SCRIPTS.parents[2]
 # Copied from PyPI's record for this wheel; bump both together.
-EXPECTED_CLI_VERSION = "0.7.0"
-EXPECTED_CLI_SHA256 = "2067a6f9b6d671877ff35a20631e027aeab604a2dcad3ef11af0ae3e05814746"
+EXPECTED_CLI_VERSION = "0.7.1"
+EXPECTED_CLI_SHA256 = "6a5386ebbf235e7b57902e2d3cda774ffb5a3c61b016a0875d5467d6f5075822"
 PIP_LINE = re.compile(r"pip install[^\n`]*onehouse-cli[^\n`]*")
 PINNED = re.compile(
     r"'onehouse-cli\[dataplane\] @ https://files\.pythonhosted\.org/packages/[0-9a-f/]+/"
