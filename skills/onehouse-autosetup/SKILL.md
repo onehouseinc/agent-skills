@@ -111,7 +111,7 @@ Progress: `--step cli`; checks `version`, `tools`, `login`, `project`.
      - **Upgrade now (recommended).** [confirm] Install this exact file; pip refuses it if its
        SHA-256 differs. Never drop the `#sha256=` part or switch to the bare package name:
        ```bash
-       pip install --no-cache-dir 'onehouse-cli[dataplane] @ https://files.pythonhosted.org/packages/7a/cd/f04d8a1ee5197813fc6f39988d395b785c62affd43a997fd84579b3f3b97/onehouse_cli-0.7.0-py3-none-any.whl#sha256=2067a6f9b6d671877ff35a20631e027aeab604a2dcad3ef11af0ae3e05814746'
+       pip install --no-cache-dir 'onehouse-cli[dataplane] @ https://files.pythonhosted.org/packages/5c/ac/79120f18b0b6f08732626299eac34d5e3bebd9eaab7470a0385bbb80381c/onehouse_cli-0.7.1-py3-none-any.whl#sha256=6a5386ebbf235e7b57902e2d3cda774ffb5a3c61b016a0875d5467d6f5075822'
        ```
        The hash covers only this wheel. Its dependencies (`click`, `requests`, `keyring`,
        `onehouse-python-sdk`, `boto3`, `pyyaml`, …) are version ranges pip resolves at install
@@ -237,8 +237,8 @@ note.
 `--skip-local-checks` it checks only the endpoint's form, then registers the key; Onehouse checks
 the store from the cluster in Step 6.
 
-1. The flag needs a newer `oh`: check `oh dataplane storage connect --help` lists
-   `--skip-local-checks`. If not, upgrade as in Step 1.
+1. The flag needs `oh` 0.7.1 or later: check `oh dataplane storage connect --help` lists
+   `--skip-local-checks`. If not, upgrade as in Step 1 (it installs 0.7.1).
 2. Nothing can create the bucket from here. Tell the user to create `<customer_bucket_name>` in
    their provider's console or CLI, in the cluster's location, and wait for them to say it exists.
 3. Ask for the key entry as above (the form's bucket choice is ignored), then [confirm]:
