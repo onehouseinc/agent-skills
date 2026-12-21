@@ -354,7 +354,7 @@ Progress: `--step create`, then `--set workflow_id=<workflow_id>`; checks `start
 "<task> (task N of M)", so the file shows how far it is.
 
 - `workflow.status` in progress: don't start another; poll.
-- Completed: skip.
+- Completed: skip, but still tick any `deferred` storage checks (below) first.
 - Otherwise **Ask:** "Everything is in place. Start creating the data plane? It takes about an
   hour."
   - **Start now (recommended).** Run `oh -o json dataplane create --org <project id>`.
