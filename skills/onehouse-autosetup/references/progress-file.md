@@ -63,9 +63,12 @@ host or reason in `--note`. dp-connect re-checks every 2 minutes, so tick it onc
 - `done`: the step or check changed something, or passed.
 - `skipped`: it was already in place.
 - `blocked`: waiting on the user. Put the reason in `--note`.
+- `deferred`: a check that runs later, elsewhere (a private endpoint's storage checks, which
+  Onehouse runs from the cluster in Step 7). Its box stays unticked until it is updated to `done`.
 
-Marking a step `done` or `skipped` gives the same status to every check in it that's still open.
-Checks already recorded keep their own status.
+Marking a step `done` or `skipped` gives the same status to every check in it that's still open
+(`pending` or `in_progress`). Checks already recorded keep their own status, `deferred` included,
+so record deferred checks before marking their step.
 
 ## Facts, notes and secrets
 

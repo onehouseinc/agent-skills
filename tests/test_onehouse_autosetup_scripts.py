@@ -403,12 +403,25 @@ class TestProgressFile:
             pg.main(["update", "--project", PROJECT, "--dir", str(tmp_path), "--step", "cli",
                      "--item", "egress", "--status", "done"])
 
-    @pytest.mark.parametrize("status, checked", [("skipped", True), ("blocked", False), ("in_progress", False)])
+    @pytest.mark.parametrize("status, checked", [("skipped", True), ("blocked", False), ("in_progress", False),
+                                                 ("deferred", False)])
     def test_only_done_and_skipped_tick_the_box(self, tmp_path, capsys, status, checked):
         self.call(tmp_path, capsys, "init")
         out = self.call(tmp_path, capsys, "update", "--step", "nodes", "--status", status)
         line = next(l for l in Path(out["path"]).read_text().splitlines() if "4. Node capacity" in l)
         assert line.startswith("- [x]" if checked else "- [ ]")
+
+    def test_marking_a_step_done_keeps_deferred_checks_unticked(self, tmp_path, capsys):
+        self.call(tmp_path, capsys, "init")
+        for item in ("endpoint", "register"):
+            self.call(tmp_path, capsys, "update", "--step", "storage", "--item", item, "--status", "done")
+        self.call(tmp_path, capsys, "update", "--step", "storage", "--item", "tls", "--status", "deferred",
+                  "--note", "checked from the cluster in Step 7")
+        out = self.call(tmp_path, capsys, "update", "--step", "storage", "--status", "done")
+        items = next(s for s in out["steps"] if s["id"] == "storage")["items"]
+        assert items["tls"]["status"] == "deferred" and items["bucket"]["status"] == "done"
+        text = Path(out["path"]).read_text()
+        assert "  - [ ] Certificate publicly trusted — checked later · _checked from the cluster in Step 7_" in text
 
     def test_rerun_keeps_existing_progress(self, tmp_path, capsys):
         self.call(tmp_path, capsys, "init")

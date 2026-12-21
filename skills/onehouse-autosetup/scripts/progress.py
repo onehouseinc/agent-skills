@@ -66,6 +66,7 @@ STATUS_LABELS = {
     "done": "done",
     "skipped": "already in place",
     "blocked": "blocked",
+    "deferred": "checked later",
 }
 CHECKED = {"done", "skipped"}
 OPEN = {"pending", "in_progress"}

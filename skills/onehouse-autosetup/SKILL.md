@@ -171,7 +171,9 @@ It prints JSON. Here, look at `checks`: `cluster_admin` and `default_storage_cla
   - **I've fixed my access, check again.**
   - **Use a different context.** Go back to item 1.
   - **Stop for now.**
-- **No default StorageClass, or more than one:** list the classes (`K get storageclass`). **Ask:**
+`default_storage_class` fails the same way with no classes as with no default, so list the classes
+(`K get storageclass`) and pick the case:
+- **Classes exist, but none or several are default:** **Ask:**
   "Which StorageClass should be the default?" Offer each class, plus **I'll fix it myself**. Then
   [confirm] the `K patch storageclass` commands for the one picked.
 - **No StorageClass at all:** some managed clusters ship the CSI driver but no class
@@ -196,8 +198,9 @@ note.
   - **Yes, it's reachable from here (recommended).** The usual path below.
   - **No, only from inside the cluster's network.** A private endpoint, such as Crusoe Object
     Storage. See [Private endpoint](#private-endpoint) below.
-  - **I'm not sure.** Take the usual path. If `storage connect` fails `tls` with a timeout although
-    `endpoint` resolved, it is probably private: ask again.
+  - **I'm not sure.** Take the usual path. It is probably private, so ask again, if `storage
+    connect` fails `endpoint` because a name the user is sure of doesn't resolve from here, or fails
+    `tls` with a timeout although `endpoint` resolved.
 - Then **Ask:** "How will you enter the storage key?"
   - **Browser form on this machine (recommended).**
   - **This machine has no browser (SSH).** Add `--no-browser --port <n>`.
@@ -234,8 +237,9 @@ note.
 ### Private endpoint
 
 `storage connect` normally checks the store from this machine, which can't work here. With
-`--skip-local-checks` it checks only the endpoint's form, then registers the key; Onehouse checks
-the store from the cluster in Step 6.
+`--skip-local-checks` it checks only the endpoint's form, then registers the key. Onehouse checks
+the store from the cluster in Step 7, in the `VALIDATE_GENERIC_K8S_STORAGE` task: it reaches the
+store through a tunnel that `oh dataplane create` sets up, so nothing can check it before then.
 
 1. The flag needs `oh` 0.7.1 or later: check `oh dataplane storage connect --help` lists
    `--skip-local-checks`. If not, upgrade as in Step 1 (it installs 0.7.1).
@@ -248,8 +252,9 @@ the store from the cluster in Step 6.
    If the store signs with a region other than `us-east-1`, add `--region <region>`: it isn't
    detected without the local checks.
 4. Expect `endpoint` and `register` in `checks`, and `bucket_action` `not_checked`. Record
-   `tls`, `credentials`, `bucket` and `permissions` as `skipped` with the note "checked from the
-   cluster in Step 6", then mark the step `done`. Remember that Step 6 owes the check.
+   `tls`, `credentials`, `bucket` and `permissions` as `deferred` with the note "checked from the
+   cluster in Step 7", one `--item` at a time, **then** mark the step `done` (marking it first
+   would tick them). Step 7 owes the check.
 
 ## Step 4: nodes
 
@@ -341,14 +346,6 @@ ticks each one is in [progress-file.md](references/progress-file.md#dp-connect-c
    [references/troubleshooting.md](references/troubleshooting.md#dp-connect-dp_connect_status).
 4. `oh -o json dataplane node-types --org <project id>`: one node type per `oh-instance-type` value, with
    the roles from Step 4. A missing type or role means a label didn't land.
-5. **Private endpoint only** (Step 3 used `--skip-local-checks`): once `dp_connect_status` is
-   `DP_CONNECT_STATUS_SUCCESSFUL`, run `oh -o json dataplane validate-storage --org <project id>`.
-   Onehouse checks the bucket from the cluster, through dp-connect.
-   - `passed` true: update the `storage` step's `tls`, `credentials`, `bucket` and `permissions`
-     to `done` with the note "validated from the cluster".
-   - Otherwise (`passed` is left out when false): mark the `storage` step `blocked` with `failure`,
-     and fix it per [troubleshooting](references/troubleshooting.md) before Step 7. A wrong key or
-     region: `oh dataplane storage rotate --skip-local-checks`, which validates on its own.
 
 ## Step 7: create the data plane
 
@@ -366,6 +363,11 @@ Progress: `--step create`, then `--set workflow_id=<workflow_id>`; checks `start
   Then poll `oh -o json dataplane status --org <project id>` every minute.
 - `status` prints flat `status`, `failed_task`, `error_message`, `dp_connect_status`
   (`describe` nests the same fields under `workflow`).
+- **Private endpoint** (Step 3 deferred the storage checks): once the workflow is past
+  `VALIDATE_GENERIC_K8S_STORAGE`, or completed, update the `storage` step's `tls`, `credentials`,
+  `bucket` and `permissions` to `done` with the note "validated from the cluster". If it fails
+  there, mark them `blocked` with the error code and use the private-endpoint fix in
+  [troubleshooting](references/troubleshooting.md).
 - Failed: read `failed_task` and `error_message`, and map them with
   [references/troubleshooting.md](references/troubleshooting.md). Explain the cause in one line.
   **Ask:**
@@ -384,7 +386,8 @@ Tick `cleanup` once no values directory from an older run is left (Step 0 delete
 - node types, chart version and the workflow outcome;
 - for each step, whether it was **reused** or **created/changed**.
 
-Mention anything the user still has to do, such as node-pool labels or a scoped key policy. End
+Mention anything the user still has to do, such as node-pool labels, a scoped key policy, or a
+provider note's settings for Spark jobs (Crusoe: [providers/crusoe.md](references/providers/crusoe.md#spark-jobs)). End
 with the progress file's path, as the record of the run.
 
 ## References

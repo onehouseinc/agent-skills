@@ -38,7 +38,8 @@ What differs from the general setup. Everything else follows SKILL.md as written
 
 ## Spark jobs
 
-Crusoe Object Storage rejects `If-Match` on reads, so every Spark job needs:
+Crusoe Object Storage rejects `If-Match` on reads. When you create a Spark job after setup, add
+this to its Spark configuration:
 
 ```
 spark.hadoop.fs.s3a.change.detection.mode=client
