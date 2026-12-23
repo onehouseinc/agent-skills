@@ -22,6 +22,13 @@ What differs from the general setup. Everything else follows SKILL.md as written
   ```
 
   Then register it in Step 5 with `--storage-class crusoe-ssd`.
+- **Disk quota.** Crusoe counts every Persistent SSD disk against a project quota, and the
+  default can be as low as 10. The data plane needs one boot disk per node, plus volumes for
+  ZooKeeper (2), Prometheus (1), Grafana (1) and each catalog-server pod (1 each). With 5 nodes
+  and one catalog server that is already 10, so a second catalog-server pod stays `Pending` with
+  "You have reached your quota for Persistent SSD Disks". Before setup, check the **Persistent SSD
+  Disks** quota in the Crusoe console (**Admin** → **Usage** → **Quotas**) and ask Crusoe to raise
+  it if it doesn't cover the nodes, those volumes and one more per extra catalog server.
 - **Node labels.** Set the role labels and `oh-instance-type` on the node pools in the Crusoe
   console, so they survive node replacement. A 4 vCPU / 16 GiB node type fits every role.
 

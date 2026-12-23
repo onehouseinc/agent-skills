@@ -84,6 +84,21 @@ don't exist, and otherwise tells the user exactly what to add.
    - **I'm not sure where to find it.** Say it's shown on the project in the Onehouse console.
 
    Don't move on without a project ID.
+
+   **CLI profile.** The `oh` CLI also needs the **Account ID** and the **Request ID** (the CLI
+   calls it the link ID), or every `oh dataplane` command fails with `Missing required Onehouse
+   credentials: account_uid, link_uid`. Tell the user where they are: in the Onehouse console,
+   open the user box (bottom left) and copy both from **IDENTIFIERS**. If they haven't set up a CLI
+   profile yet, ask them to run `! oh-configure` and enter:
+   - **Account UID:** the Account ID;
+   - **Project UID:** the project ID;
+   - **API Key / API Secret:** leave blank when signing in with `oh login`;
+   - **Project Region:** press Enter (the default is fine);
+   - **Request ID:** the Request ID;
+   - make it the default profile.
+
+   It writes `~/.onehouse/credentials` (keys `account_uid` and `request_id`). The environment
+   variables `ONEHOUSE_ACCOUNT_UID` and `ONEHOUSE_LINK_UID` work too. Never read that file.
 3. **Plan.** Run `python3 <skill dir>/scripts/progress.py plan` and show the diagram in a code
    block, with one line per numbered step saying what happens there.
 4. **Progress file.** Run `python3 <skill dir>/scripts/progress.py init --project <project id>`.
@@ -125,6 +140,8 @@ Progress: `--step cli`; checks `version`, `tools`, `login`, `project`.
    missing.
 3. `oh -o json dataplane describe --org <project id>`.
    - **Auth error:** ask the user to run `! oh login`. Once it works, tick `login`.
+   - **`Missing required Onehouse credentials`** naming `account_uid` or `link_uid`: the CLI
+     profile lacks the Account ID or Request ID. Set them up as in Step 0 item 2, then re-check.
    - **No access:** say so, mark `blocked`, and stop.
    - **Wrong project type:** the project must be `GENERIC_K8S`, `BYOK` and `ENTERPRISE`
      (Self-Managed Kubernetes on the Enterprise plan). Otherwise stop and say what's wrong. None
@@ -132,8 +149,13 @@ Progress: `--step cli`; checks `version`, `tools`, `login`, `project`.
 4. Keep these from the output: `link_uid`, `customer_bucket_name`, `storage`, `settings`,
    `dp_connect_status` and `workflow`. Record them with `--set link_uid=<link_uid>
    --set bucket=<customer_bucket_name>`.
-5. If `workflow.status` is already completed, say the data plane exists. **Ask:** "This project
-   already has a data plane. What next?"
+5. **Existing data plane?** Only when all three hold: `workflow.status` is completed,
+   `dp_connect_status` is `DP_CONNECT_STATUS_SUCCESSFUL` and `storage.configured` is true. A
+   completed workflow alone isn't enough: after a teardown (`oh dataplane drop`), `describe` still
+   shows the workflow completed, but `storage.configured` is false and `dp_connect_status` is back
+   to `DP_CONNECT_STATUS_PENDING`. That's a removed data plane: say so and carry on with the setup
+   from Step 2; Step 7 runs `create` again. When all three hold, say the data plane exists.
+   **Ask:** "This project already has a data plane. What next?"
    - **Run a read-only health check** of Steps 2, 4 and 6.
    - **Tear it down**, per [teardown](references/teardown.md).
    - **Nothing, stop here.**
@@ -354,7 +376,9 @@ Progress: `--step create`, then `--set workflow_id=<workflow_id>`; checks `start
 "<task> (task N of M)", so the file shows how far it is.
 
 - `workflow.status` in progress: don't start another; poll.
-- Completed: skip, but still tick any `deferred` storage checks (below) first.
+- Completed, with `dp_connect_status` `DP_CONNECT_STATUS_SUCCESSFUL` and `storage.configured`
+  true: skip, but still tick any `deferred` storage checks (below) first. Completed without those
+  is a data plane that was torn down: treat it like no workflow and start `create` again.
 - Otherwise **Ask:** "Everything is in place. Start creating the data plane? It takes about an
   hour."
   - **Start now (recommended).** Run `oh -o json dataplane create --org <project id>`.
@@ -370,6 +394,9 @@ Progress: `--step create`, then `--set workflow_id=<workflow_id>`; checks `start
   [troubleshooting](references/troubleshooting.md).
 - Failed: read `failed_task` and `error_message`, and map them with
   [references/troubleshooting.md](references/troubleshooting.md). Explain the cause in one line.
+  If `failed_task` is `VALIDATE_GENERIC_K8S_STORAGE` and `error_message` is empty, run
+  `oh -o json dataplane validate-storage --org <project id>` for the reason; it works at this point
+  because `create` already set up the tunnel to the store.
   **Ask:**
   - **Fix it: `<the fix>` (recommended).** Re-enter the step that owns it.
   - **Retry as is.** Run `create` again; completed tasks are skipped.

@@ -38,8 +38,8 @@ npx skills add onehouseinc/agent-skills --list
    refer to them with paths relative to the skill directory.
 3. Add a row to the table above.
 
-`onehouse-autosetup` also ships with the Onehouse CLI: `oh install agent-skill` installs the
-same skill.
+Install `onehouse-autosetup` with `npx skills add` as above. `oh install agent-skill` in the
+Onehouse CLI installs only the `onehouse-cli` skill, not this one.
 
 ## License
 
